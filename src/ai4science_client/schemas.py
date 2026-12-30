@@ -126,6 +126,15 @@ class JobResult(BaseModel):
     result: Any | None = None
 
 
+class QuantumRequest(BaseModel):
+    """A hybrid quantum-HPC job's QPU (the server's QuantumRequest): the
+    job holds the QPU for its whole run, or with simulate=True runs on
+    that QPU's simulator instead."""
+
+    qpu: str
+    simulate: bool = False
+
+
 class JobSubmitV2Request(BaseModel):
     """Body sent to POST /api/v2/jobs.
 
@@ -154,6 +163,7 @@ class JobSubmitV2Request(BaseModel):
     cluster: str | None = None
     tier: str | None = None
     logins: dict[str, dict[str, str]] = Field(default_factory=dict)
+    quantum: QuantumRequest | None = None
 
 
 class JobV2(BaseModel):

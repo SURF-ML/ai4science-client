@@ -21,6 +21,7 @@ from .schemas import (
     JobSubmitV2Request,
     JobV2,
     McpTool,
+    QuantumRequest,
     RayJobSubmitRequest,
     SlurmResourceConfig,
 )
@@ -47,6 +48,7 @@ __all__ = [
     "JobV2",
     "McpTool",
     "NotSelfContainedError",
+    "QuantumRequest",
     "RayJobSubmitRequest",
     "Runtime",
     "SlurmResourceConfig",

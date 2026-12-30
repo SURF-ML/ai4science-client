@@ -35,6 +35,8 @@ def job(
     experiment_name: str | None = None,
     runtime: Runtime | None = None,
     modules: list[str] | None = None,
+    qpu: str | None = None,
+    simulate: bool = False,
 ):
     """Decorator that runs the wrapped function on Snellius via ai4science.
 
@@ -68,6 +70,11 @@ def job(
         See Ai4ScienceClient.run / build_script for the full
         explanation -- this decorator just forwards the parameter.
         Works identically regardless of container=.
+
+    qpu, simulate : a hybrid quantum-HPC job -- the wrapped function
+        runs with a QPU held for its whole run (or, simulate=True, on that
+        QPU's simulator). Inside it, `import ai4s_quantum` and use
+        ai4s_quantum.sampler(). See Ai4ScienceClient.submit.
 
     Set stream=True to print live log output while the call blocks
     (client-side tailing -- see Ai4ScienceClient.wait).
@@ -154,6 +161,8 @@ def job(
                 experiment_name=experiment_name,
                 runtime=runtime,
                 modules=modules,
+                qpu=qpu,
+                simulate=simulate,
                 **kwargs,
             )
 

@@ -333,6 +333,26 @@ returned (a handle from `client.job(...)` has no run id), and
 `client.list_models()` is not available with a login, because the hosted
 MLflow's search does not return your own models yet.
 
+## Hybrid quantum-HPC jobs
+
+A hybrid job runs its classical loop on a cluster node and its circuits on
+a quantum processor (QPU), holding the QPU for its whole run. Pass `qpu=`
+(a name from `client.qpus()`); add `simulate=True` to run the same code on
+that QPU's simulator first. Inside the job, `import ai4s_quantum`: the
+server puts it next to your script.
+
+```python
+@job(base_url=..., user=..., token=..., qpu="euro-ssq", simulate=True,
+     dependencies=["qiskit", "scipy"])
+def qaoa(edges):
+    import ai4s_quantum
+    sampler = ai4s_quantum.sampler()    # the QPU, or its simulator
+    target = ai4s_quantum.backend()     # transpile for the QPU; None simulated
+    ...
+```
+
+Full example: `examples/qaoa_hybrid.py` (QAOA for MaxCut).
+
 ## Examples
 
 - **[`examples/demo_notebook.ipynb`](examples/demo_notebook.ipynb)** --

@@ -42,6 +42,7 @@ from .schemas import (
     JobSubmitResponse,
     JobSubmitV2Request,
     JobV2,
+    QuantumRequest,
     RayJobSubmitRequest,
     SlurmResourceConfig,
 )
@@ -460,6 +461,8 @@ class Ai4ScienceClient:
         experiment_name: str | None = None,
         runtime: Runtime | None = None,
         modules: list[str] | None = None,
+        qpu: str | None = None,
+        simulate: bool = False,
     ) -> Ai4ScienceJob:
         """Submit a raw script string. Returns immediately.
 
@@ -521,6 +524,14 @@ class Ai4ScienceClient:
             the run back with job.tracking_run(), and an experiment's
             runs with runs().
 
+        qpu, simulate : a hybrid quantum-HPC job (optional)
+            qpu names a QPU (see qpus()); the job holds it for its whole
+            run, so its circuits never wait in a queue one by one. With
+            simulate=True it runs on that QPU's simulator instead, with
+            the same code: test there first. Implies runtime="apptainer".
+            In the job, `import ai4s_quantum` and use
+            ai4s_quantum.sampler(): the QPU or its simulator.
+
         Note: this method's contract is unchanged by artifacts support --
         by the time a script reaches here, any artifacts have already
         been uploaded and baked into python_script by run()/the decorator.
@@ -539,6 +550,12 @@ class Ai4ScienceClient:
             If the API rejects the submission (bad credentials, invalid
             resource request, etc.) -- carries the server's detail message.
         """
+        if simulate and qpu is None:
+            raise ValueError("simulate= needs qpu=: which QPU to simulate.")
+        if qpu is not None:
+            if runtime not in (None, "apptainer"):
+                raise ValueError("qpu= runs with runtime='apptainer'.")
+            runtime = "apptainer"
         if runtime is None and container and "/" in container:
             # An image reference: bring your own container, via /api/v2/jobs.
             runtime = "apptainer"
@@ -563,6 +580,9 @@ class Ai4ScienceClient:
                         name: {"user": user, "token": token}
                         for name, (user, token) in self.logins.items()
                     },
+                    quantum=(
+                        QuantumRequest(qpu=qpu, simulate=simulate) if qpu else None
+                    ),
                 )
             )
         if modules:
@@ -829,6 +849,8 @@ class Ai4ScienceClient:
         experiment_name: str | None = None,
         runtime: Runtime | None = None,
         modules: list[str] | None = None,
+        qpu: str | None = None,
+        simulate: bool = False,
         **kwargs: Any,
     ) -> Any:
         """Build a script from func, submit it, block until done, return the result.
@@ -871,6 +893,10 @@ class Ai4ScienceClient:
         track, experiment_name : optional MLflow experiment tracking --
             see submit(). track=False (default) is a no-op.
 
+        qpu, simulate : a hybrid quantum-HPC job -- see submit(). (They
+            are this method's own arguments, so func cannot take
+            arguments with those names.)
+
         Raises
         ------
         ValueError
@@ -911,6 +937,8 @@ class Ai4ScienceClient:
             experiment_name=experiment_name,
             runtime=runtime,
             modules=modules,
+            qpu=qpu,
+            simulate=simulate,
         )
         result = job.wait(interval=interval, timeout=timeout, stream=stream, on_log=on_log)
         if result.status != "completed":
@@ -925,6 +953,18 @@ class Ai4ScienceClient:
         return result.result
 
 
+
+    def qpus(self) -> list[dict[str, Any]]:
+        """The QPUs jobs can use (qpu=), each with its "site": name,
+        qubits, technology, interface, SDKs, simulator, active."""
+        url = f"{self.base_url}/api/v1/resources/clusters"
+        resp = self._get(url, action="Listing QPUs")
+        _raise_for_response(resp, action="Listing QPUs")
+        return [
+            {**qpu, "site": cluster["name"]}
+            for cluster in resp.json().get("clusters", [])
+            for qpu in cluster.get("qpus", [])
+        ]
 
     def tracking_run(self, job_id: str) -> dict[str, Any]:
         """GET /api/v1/mlflow/{job_id}/run: the MLflow run of a job that was
